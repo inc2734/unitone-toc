@@ -72,6 +72,41 @@ test( 'moves the TOC before the first heading when enabled', async () => {
 	);
 } );
 
+test( 'waits for Core tabs and moves the TOC outside the tab panels', async () => {
+	const doc = await initialize(
+		`<div class="wp-block-tabs" data-wp-interactive="core/tabs">
+			<div class="wp-block-tab-list"><button role="tab">First tab</button><button role="tab">Second tab</button></div>
+			<div class="wp-block-tab-panels">
+				<div class="wp-block-tab-panel" hidden><h2>First</h2></div>
+				<div class="wp-block-tab-panel" hidden><h2>Second</h2></div>
+			</div>
+		</div>${ tocMarkup( 'data-move-to-before-1st-heading="true"' ) }`
+	);
+	const toc = doc.querySelector( '.unitone-toc' );
+	const tabs = doc.querySelector( '.wp-block-tabs' );
+	assert.equal( toc.hasAttribute( 'data-initialized' ), false );
+
+	tabs.querySelectorAll( '.wp-block-tab-panel' )[ 1 ].removeAttribute( 'hidden' );
+	tabs.querySelectorAll( '[role="tab"]' )[ 1 ].setAttribute(
+		'aria-selected',
+		'true'
+	);
+	await Promise.resolve();
+
+	assert.equal( toc.nextElementSibling, tabs );
+	assert.equal( toc.querySelector( '.contents-outline a' ).textContent, 'Second' );
+} );
+
+test( 'omits inline math annotations from labels while preserving headings and anchors', async () => {
+	const doc = await initialize(
+		`${ tocMarkup() }<h2 id="solving">Solving <math><semantics><msup><mi>x</mi><mn>2</mn></msup><annotation encoding="application/x-tex">x^2</annotation></semantics></math></h2>`
+	);
+	const link = doc.querySelector( '.contents-outline a' );
+	assert.equal( link.textContent, 'Solving x2' );
+	assert.equal( link.getAttribute( 'href' ), '#solving' );
+	assert.equal( doc.querySelector( 'math annotation' ).textContent, 'x^2' );
+} );
+
 test( 'removes the TOC when no matching heading exists', async () => {
 	const doc = await initialize( `${ tocMarkup() }<h5>Excluded</h5>` );
 	assert.equal( doc.querySelector( '.unitone-toc' ), null );

@@ -1,15 +1,36 @@
 import ContentsOutline from '@inc2734/contents-outline';
 
-document.addEventListener( 'DOMContentLoaded', () => {
-	const entryContent = document.querySelector( '.entry-content' );
-	if ( ! entryContent ) {
-		return;
+function updateMathLabels( toc, headings ) {
+	const labels = new Map();
+	for ( const heading of headings ) {
+		if ( ! heading.id || ! heading.querySelector( 'math annotation' ) ) {
+			continue;
+		}
+
+		const copy = heading.cloneNode( true );
+		copy.querySelectorAll( 'math annotation' ).forEach( ( annotation ) => {
+			annotation.remove();
+		} );
+		labels.set(
+			`#${ encodeURI( heading.id ) }`,
+			copy.textContent.replace( /[\n\r]/g, '' )
+		);
 	}
 
+	if ( labels.size ) {
+		toc.querySelectorAll( '.contents-outline a' ).forEach( ( link ) => {
+			const label = labels.get( link.getAttribute( 'href' ) );
+			if ( label !== undefined ) {
+				link.textContent = label;
+			}
+		} );
+	}
+}
+
+function initializeTocs( entryContent, tocs, tabBlocks ) {
 	let hasToc = false;
 
-	const toces = document.querySelectorAll( '.unitone-toc' );
-	[].slice.call( toces ).forEach( ( toc ) => {
+	tocs.forEach( ( toc ) => {
 		const id = toc.getAttribute( 'data-id' );
 		if ( ! id ) {
 			return;
@@ -32,19 +53,28 @@ document.addEventListener( 'DOMContentLoaded', () => {
 			} )
 			.join( ',' );
 
-		const headings = [].slice.call(
-			entryContent.querySelectorAll( headingsSelector )
-		);
+		const headings = [
+			...entryContent.querySelectorAll( headingsSelector ),
+		];
 
 		const moveToBefore1stHeading =
-			'true' === toc.getAttribute( 'data-move-to-before-1st-heading' )
-				? true
-				: false;
+			'true' === toc.getAttribute( 'data-move-to-before-1st-heading' );
+		let moveTo;
+		if ( moveToBefore1stHeading && tabBlocks.length ) {
+			moveTo = headings.map( ( heading ) => {
+				const tabs = tabBlocks.find( ( block ) =>
+					block.contains( heading )
+				);
+				return ( tabs ?? heading ).parentElement;
+			} );
+		}
 
 		new ContentsOutline( toc, {
 			headings,
 			moveToBefore1stHeading,
+			moveTo,
 		} );
+		updateMathLabels( toc, headings );
 
 		hasToc = true;
 	} );
@@ -75,4 +105,47 @@ document.addEventListener( 'DOMContentLoaded', () => {
 			html.style.scrollPaddingTop = `${ offset }px`;
 		}
 	}
+}
+
+document.addEventListener( 'DOMContentLoaded', () => {
+	const entryContent = document.querySelector( '.entry-content' );
+	const tocs = document.querySelectorAll( '.unitone-toc' );
+	if ( ! entryContent || ! tocs.length ) {
+		return;
+	}
+
+	const tabBlocks = [ ...entryContent.querySelectorAll( '.wp-block-tabs' ) ];
+	const interactiveTabs = tabBlocks.filter( ( tabs ) =>
+		tabs.matches( '[data-wp-interactive="core/tabs"]' )
+	);
+	const tabsAreReady = () =>
+		interactiveTabs.every( ( tabs ) =>
+			tabs.querySelector(
+				':scope > .wp-block-tab-list [aria-selected="true"]'
+			)
+		);
+	const initialize = () => initializeTocs( entryContent, tocs, tabBlocks );
+	if ( tabsAreReady() ) {
+		initialize();
+		return;
+	}
+
+	const finish = () => {
+		observer.disconnect();
+		window.clearTimeout( timeout );
+		initialize();
+	};
+	const observer = new window.MutationObserver( () => {
+		if ( tabsAreReady() ) {
+			finish();
+		}
+	} );
+	// Fall back if Core's tab scripts fail to initialize.
+	const timeout = window.setTimeout( finish, 1000 );
+	interactiveTabs.forEach( ( tabs ) => {
+		observer.observe( tabs, {
+			subtree: true,
+			attributeFilter: [ 'aria-selected' ],
+		} );
+	} );
 } );

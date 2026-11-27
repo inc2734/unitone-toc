@@ -11,6 +11,10 @@ use Unitone\App\Controller\Manager;
 add_action(
 	'init',
 	function () {
+		if ( ! class_exists( Manager::class ) ) {
+			return;
+		}
+
 		new Updater(
 			plugin_basename( UNITONE_TOC_PATH . '/unitone-toc.php' ),
 			'inc2734',

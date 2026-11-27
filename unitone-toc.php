@@ -37,8 +37,6 @@ class Bootstrap {
 	 * Bootstrap.
 	 */
 	public function _bootstrap() {
-		require UNITONE_TOC_PATH . '/inc/updater.php';
-
 		$theme = wp_get_theme( get_template() );
 		if ( 'unitone' !== $theme->template ) {
 			add_action(
@@ -56,6 +54,7 @@ class Bootstrap {
 			return;
 		}
 
+		require UNITONE_TOC_PATH . '/inc/updater.php';
 		require UNITONE_TOC_PATH . '/inc/i18n.php';
 		require UNITONE_TOC_PATH . '/inc/blocks.php';
 	}
