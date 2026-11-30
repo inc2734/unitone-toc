@@ -7,7 +7,7 @@
 		"node": "24.22.1"
 	},
 	"devDependencies": {
-		"@inc2734/contents-outline": "^0.2.1",
+		"@inc2734/contents-outline": "0.3.1",
 		"@wordpress/env": "^12.0.0",
 		"@wordpress/scripts": "^37.0.0",
 		"autoprefixer": "^10.5.0",

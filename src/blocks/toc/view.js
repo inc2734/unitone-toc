@@ -1,5 +1,36 @@
 import ContentsOutline from '@inc2734/contents-outline';
 
+const tabPanelSelector = '.wp-block-tab-panel';
+
+function observeTabPanels( toc, headings, outline ) {
+	if ( ! outline.refreshCurrent ) {
+		return;
+	}
+
+	const panels = new Set();
+	for ( const heading of headings ) {
+		let panel = heading.closest( tabPanelSelector );
+		while ( panel && ! panels.has( panel ) ) {
+			panels.add( panel );
+			panel = panel.parentElement?.closest( tabPanelSelector );
+		}
+	}
+	if ( ! panels.size ) {
+		return;
+	}
+
+	const observer = new window.MutationObserver( () => {
+		if ( ! toc.isConnected ) {
+			observer.disconnect();
+			return;
+		}
+		outline.refreshCurrent();
+	} );
+	for ( const panel of panels ) {
+		observer.observe( panel, { attributeFilter: [ 'hidden' ] } );
+	}
+}
+
 function updateMathLabels( toc, headings ) {
 	const labels = new Map();
 	for ( const heading of headings ) {
@@ -69,12 +100,15 @@ function initializeTocs( entryContent, tocs, tabBlocks ) {
 			} );
 		}
 
-		new ContentsOutline( toc, {
+		const outline = new ContentsOutline( toc, {
 			headings,
 			moveToBefore1stHeading,
 			moveTo,
+			isCurrentHeadingCandidate: ( heading ) =>
+				! heading.closest( `${ tabPanelSelector }[hidden]` ),
 		} );
 		updateMathLabels( toc, headings );
+		observeTabPanels( toc, headings, outline );
 
 		hasToc = true;
 	} );

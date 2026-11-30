@@ -167,3 +167,31 @@ test( 'updates the current item after scrolling', async () => {
 	);
 	assert.equal( doc.querySelectorAll( '[data-is-current]' ).length, 1 );
 } );
+
+test( 'refreshes the current item when tab panels open or close without changing the links', async () => {
+	const doc = await initialize(
+		`${ tocMarkup() }
+		<div class="wp-block-tab-panel" style="display:block"><h2 id="first">First</h2></div>
+		<div class="wp-block-tab-panel" style="display:block" hidden="until-found"><h2 id="second">Second</h2></div>`
+	);
+	await new Promise( ( resolve ) => window.requestAnimationFrame( resolve ) );
+	const current = () => doc.querySelector( '[data-is-current] > a' );
+	const panels = doc.querySelectorAll( '.wp-block-tab-panel' );
+	const links = [ ...doc.querySelectorAll( '.contents-outline a' ) ];
+
+	assert.deepEqual(
+		links.map( ( link ) => link.getAttribute( 'href' ) ),
+		[ '#first', '#second' ]
+	);
+	assert.equal( current(), links[ 0 ] );
+
+	panels[ 0 ].setAttribute( 'hidden', 'until-found' );
+	panels[ 1 ].removeAttribute( 'hidden' );
+	await Promise.resolve();
+
+	assert.equal( current(), links[ 1 ] );
+	assert.deepEqual(
+		[ ...doc.querySelectorAll( '.contents-outline a' ) ],
+		links
+	);
+} );
